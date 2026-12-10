@@ -2,67 +2,126 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, viewport-fit=cover">
 <title>Mini Sudoku</title>
 <meta name="description" content="A fun mini sudoku game with 4x4, 5x5, and 6x6 grids">
-<meta name="theme-color" content="#10b981">
+<meta name="theme-color" content="#eef2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MiniSudoku">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
+<script>
+/* Set theme before first paint (no flash) */
+(function(){try{var m=localStorage.getItem('miniSudokuTheme')||'auto';
+var d=m==='dark'||(m==='auto'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --primary:#10b981;--primary-light:#d1fae5;--primary-dark:#059669;
-  --bg:#fafaf9;--bg-white:#ffffff;--text:#1c1917;--text-muted:#78716c;
-  --border:#e7e5e4;--border-thick:#44403c;
-  --cell-given:#1c1917;--cell-user:#2563eb;--cell-selected:#d1fae5;
-  --cell-related:#f5f5f4;--cell-same-num:#ccfbf1;--cell-conflict:#fecaca;
-  --cell-error-text:#dc2626;
-  --radius:8px;--shadow:0 1px 3px rgba(0,0,0,0.1);
+  --primary:#10b981;--primary-dark:#059669;--primary-glow:rgba(16,185,129,.45);
+  --bg:#eef2f7;--text:#0f172a;--text-muted:#64748b;
+  --glass-bg:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.78);
+  --glass-border:rgba(255,255,255,.7);--glass-sheen:rgba(255,255,255,.35);
+  --glass-shadow:0 8px 32px rgba(15,23,42,.10);
+  --glass-inner:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 1px rgba(255,255,255,.25);
+  --btn-bg:rgba(255,255,255,.5);--btn-hover:rgba(255,255,255,.85);
+  --cell-bg:rgba(255,255,255,.55);
+  --cell-given:#0f172a;--cell-user:#2563eb;
+  --cell-selected:rgba(16,185,129,.30);--cell-related:rgba(100,116,139,.12);
+  --cell-same:rgba(16,185,129,.18);--cell-conflict:rgba(239,68,68,.30);
+  --error:#dc2626;--border-thick:rgba(15,23,42,.55);--border:rgba(15,23,42,.10);
+  --overlay:rgba(15,23,42,.35);
+  --region-0:rgba(16,185,129,.08);--region-1:rgba(59,130,246,.08);--region-2:rgba(234,179,8,.10);--region-3:rgba(236,72,153,.08);--region-4:rgba(139,92,246,.09);
+  --blob-opacity:.55;--radius:14px;--spring:cubic-bezier(.34,1.56,.64,1);
 }
-html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
-body{display:flex;flex-direction:column;min-height:100vh}
+html[data-theme="dark"]{
+  --primary:#34d399;--primary-dark:#10b981;--primary-glow:rgba(52,211,153,.35);
+  --bg:#0b1020;--text:#f1f5f9;--text-muted:#94a3b8;
+  --glass-bg:rgba(23,29,48,.55);--glass-strong:rgba(23,29,48,.82);
+  --glass-border:rgba(255,255,255,.14);--glass-sheen:rgba(255,255,255,.07);
+  --glass-shadow:0 8px 32px rgba(0,0,0,.45);
+  --glass-inner:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 1px rgba(255,255,255,.03);
+  --btn-bg:rgba(255,255,255,.06);--btn-hover:rgba(255,255,255,.14);
+  --cell-bg:rgba(255,255,255,.05);
+  --cell-given:#f1f5f9;--cell-user:#60a5fa;
+  --cell-selected:rgba(52,211,153,.35);--cell-related:rgba(148,163,184,.12);
+  --cell-same:rgba(52,211,153,.22);--cell-conflict:rgba(239,68,68,.40);
+  --error:#f87171;--border-thick:rgba(241,245,249,.5);--border:rgba(255,255,255,.09);
+  --overlay:rgba(0,0,0,.55);
+  --region-0:rgba(52,211,153,.12);--region-1:rgba(96,165,250,.12);--region-2:rgba(250,204,21,.10);--region-3:rgba(244,114,182,.11);--region-4:rgba(167,139,250,.12);
+  --blob-opacity:.35;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+body{display:flex;flex-direction:column;min-height:100vh;transition:background .4s}
+
+/* ===== Animated aurora background (makes the glass visible) ===== */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg);transition:background .4s}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--blob-opacity);will-change:transform;animation:drift 38s ease-in-out infinite alternate}
+.blob-1{width:55vmax;height:55vmax;left:-18vmax;top:-18vmax;background:radial-gradient(circle,#34d399,transparent 65%)}
+.blob-2{width:48vmax;height:48vmax;right:-15vmax;top:-6vmax;background:radial-gradient(circle,#60a5fa,transparent 65%);animation-duration:44s;animation-delay:-12s}
+.blob-3{width:46vmax;height:46vmax;left:-10vmax;bottom:-16vmax;background:radial-gradient(circle,#a78bfa,transparent 65%);animation-duration:50s;animation-delay:-25s}
+.blob-4{width:40vmax;height:40vmax;right:-12vmax;bottom:-12vmax;background:radial-gradient(circle,#f472b6,transparent 65%);animation-duration:36s;animation-delay:-6s}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(6vmax,4vmax,0) scale(1.12)}66%{transform:translate3d(-5vmax,7vmax,0) scale(.94)}100%{transform:translate3d(4vmax,-5vmax,0) scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.blob{animation:none}}
+
+/* ===== Liquid Glass surface ===== */
+.glass{background:linear-gradient(135deg,var(--glass-sheen),transparent 45%),var(--glass-bg);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid var(--glass-border);box-shadow:var(--glass-shadow),var(--glass-inner)}
 
 /* Header */
-.header{background:var(--bg-white);border-bottom:1px solid var(--border);padding:8px 12px;position:sticky;top:0;z-index:50;box-shadow:var(--shadow)}
-.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.logo{font-size:1.3rem;font-weight:800;color:var(--primary);letter-spacing:-0.5px}
-.timer-box{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:20px;padding:4px 10px;font-size:0.85rem;font-variant-numeric:tabular-nums;font-weight:600}
-.timer-box button{background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:0.9rem;padding:2px;display:flex;align-items:center}
+.header{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:50;margin:calc(8px + env(safe-area-inset-top)) 8px 0;padding:10px 12px;border-radius:22px}
+.header-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.logo{font-size:1.25rem;font-weight:800;letter-spacing:-.5px;background:linear-gradient(135deg,var(--primary),#3b82f6);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:var(--primary)}
+.timer-box{display:flex;align-items:center;gap:6px;background:var(--btn-bg);border:1px solid var(--glass-border);border-radius:999px;padding:4px 10px;font-size:.85rem;font-variant-numeric:tabular-nums;font-weight:600}
+.timer-box button{background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:.9rem;padding:2px;display:flex;align-items:center}
 .timer-box button:hover{color:var(--primary)}
 .header-btns{display:flex;gap:4px}
-.icon-btn{background:none;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;color:var(--text-muted);width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:1rem;transition:all 0.15s}
-.icon-btn:hover{background:var(--primary-light);color:var(--primary);border-color:var(--primary)}
+.icon-btn{background:var(--btn-bg);border:1px solid var(--glass-border);border-radius:12px;cursor:pointer;color:var(--text-muted);width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:transform .25s var(--spring),background .2s,color .2s}
+.icon-btn:hover{background:var(--btn-hover);color:var(--primary)}
+.icon-btn:active{transform:scale(.88)}
 .diff-row{display:flex;gap:4px}
-.diff-btn{flex:1;padding:5px 4px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-white);cursor:pointer;font-size:0.7rem;font-weight:600;color:var(--text-muted);transition:all 0.15s;text-align:center;white-space:nowrap}
-.diff-btn:hover{border-color:var(--primary);color:var(--primary)}
-.diff-btn.active{background:var(--primary);color:white;border-color:var(--primary)}
+.diff-btn{flex:1;padding:6px 4px;border:1px solid var(--glass-border);border-radius:12px;background:var(--btn-bg);cursor:pointer;font-size:.7rem;font-weight:600;color:var(--text-muted);transition:all .2s;text-align:center;white-space:nowrap}
+.diff-btn:hover{color:var(--primary)}
+.diff-btn:active{transform:scale(.95)}
+.diff-btn.active{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;border-color:transparent;box-shadow:0 4px 14px var(--primary-glow)}
 
 /* Main */
-.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 8px;gap:12px;max-width:480px;margin:0 auto;width:100%}
+.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 8px 16px;gap:12px;max-width:480px;margin:0 auto;width:100%}
 
 /* Grid */
-.grid-wrapper{background:var(--bg-white);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:inline-block}
-.grid{display:grid;border:2px solid var(--border-thick);border-radius:4px;overflow:hidden}
-.cell{width:var(--cell-size);height:var(--cell-size);display:flex;align-items:center;justify-content:center;font-size:var(--cell-font);font-weight:700;cursor:pointer;position:relative;transition:background 0.1s;border:0.5px solid var(--border);background:var(--bg-white);user-select:none;-webkit-user-select:none}
+.grid-wrapper{position:relative;border-radius:18px;padding:8px;display:inline-block}
+.grid{display:grid;border:2px solid var(--border-thick);border-radius:8px;overflow:hidden}
+.cell{width:var(--cell-size);height:var(--cell-size);display:flex;align-items:center;justify-content:center;font-size:var(--cell-font);font-weight:700;cursor:pointer;position:relative;transition:background .15s;border:.5px solid var(--border);background:var(--cell-bg);user-select:none;-webkit-user-select:none}
 .cell.given{color:var(--cell-given);font-weight:800}
 .cell.user{color:var(--cell-user)}
-.cell.selected{background:var(--cell-selected)!important;z-index:2}
+.cell.selected{background:var(--cell-selected)!important;z-index:2;box-shadow:inset 0 0 0 2px var(--primary)}
 .cell.related{background:var(--cell-related)}
-.cell.same-num{background:var(--cell-same-num)}
-.cell.conflict{background:var(--cell-conflict)!important;color:var(--cell-error-text)!important}
-.cell.hint-flash{animation:hintPulse 0.6s ease-in-out 2}
-@keyframes hintPulse{0%,100%{background:inherit}50%{background:var(--primary-light)}}
+.cell.same-num{background:var(--cell-same)}
+.cell.conflict{background:var(--cell-conflict)!important;color:var(--error)!important}
+.cell.hint-flash{animation:hintPulse .6s ease-in-out 2}
+@keyframes hintPulse{0%,100%{box-shadow:none}50%{box-shadow:inset 0 0 0 3px var(--primary)}}
+.cell.pop{animation:pop .3s var(--spring)}
+@keyframes pop{0%{transform:scale(.55)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.cell.error-flash{animation:shake .5s ease;background:var(--cell-conflict)!important;color:var(--error)!important}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+/* Pause overlay — hides the board behind frosted glass */
+.pause-overlay{position:absolute;inset:0;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s;background:linear-gradient(135deg,var(--glass-sheen),transparent 45%),var(--glass-strong);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+.grid-wrapper.paused .pause-overlay{opacity:1;pointer-events:auto}
+.grid-wrapper.paused .grid{visibility:hidden}
+.pause-play{width:64px;height:64px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;font-size:1.5rem;cursor:pointer;display:flex;align-items:center;justify-content:center;padding-left:4px;box-shadow:0 8px 24px var(--primary-glow);transition:transform .25s var(--spring)}
+.pause-play:hover{transform:scale(1.08)}
+.pause-play:active{transform:scale(.92)}
+.pause-label{font-size:.8rem;font-weight:600;color:var(--text-muted)}
 
 /* Notes in cell */
-.cell-notes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:1px}
+.cell-notes{display:grid;width:100%;height:100%;padding:1px}
 .cell-notes span{font-size:calc(var(--cell-font)*0.4);font-weight:500;color:var(--text-muted);display:flex;align-items:center;justify-content:center;line-height:1}
 
 /* Jigsaw region colors */
-.region-0{background:#f0fdf4!important}.region-1{background:#eff6ff!important}.region-2{background:#fefce8!important}.region-3{background:#fdf2f8!important}.region-4{background:#f5f3ff!important}
+.region-0{background:var(--region-0)!important}.region-1{background:var(--region-1)!important}.region-2{background:var(--region-2)!important}.region-3{background:var(--region-3)!important}.region-4{background:var(--region-4)!important}
 
 /* Thick borders */
 .cell.border-right-thick{border-right:2px solid var(--border-thick)}
@@ -70,52 +129,75 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .cell.border-left-thick{border-left:2px solid var(--border-thick)}
 .cell.border-top-thick{border-top:2px solid var(--border-thick)}
 
+/* Status chips */
+.status-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:999px;font-size:.72rem;font-weight:600;color:var(--text-muted);background:linear-gradient(135deg,var(--glass-sheen),transparent 45%),var(--glass-bg);border:1px solid var(--glass-border);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.chip b{color:var(--text);font-variant-numeric:tabular-nums}
+.chip.daily-chip{display:none;color:var(--primary)}
+.chip.daily-chip.show{display:inline-flex}
+
 /* Number Pad */
-.numpad{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:360px}
-.num-btn{width:var(--num-btn-size);height:var(--num-btn-size);border-radius:var(--radius);border:1.5px solid var(--border);background:var(--bg-white);cursor:pointer;font-size:1.1rem;font-weight:700;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.15s;position:relative}
-.num-btn:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light)}
-.num-btn:active{transform:scale(0.95)}
-.num-btn .count{font-size:0.55rem;color:var(--text-muted);font-weight:500;line-height:1}
-.num-btn.all-placed{opacity:0.35;pointer-events:none}
+.numpad{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:380px;padding:8px;border-radius:18px}
+.num-btn{width:var(--num-btn-size);height:var(--num-btn-size);border-radius:12px;border:1px solid var(--glass-border);background:var(--btn-bg);cursor:pointer;font-size:1.15rem;font-weight:700;color:var(--cell-user);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .25s var(--spring),background .2s,border-color .2s;position:relative}
+.num-btn:hover{background:var(--btn-hover);border-color:var(--primary)}
+.num-btn:active{transform:scale(.9)}
+.num-btn .count{font-size:.55rem;color:var(--text-muted);font-weight:500;line-height:1}
+.num-btn.all-placed{opacity:.3;pointer-events:none}
 
-.action-row{display:flex;gap:6px;justify-content:center;width:100%;max-width:360px}
-.action-btn{flex:1;height:40px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--bg-white);cursor:pointer;font-size:0.7rem;font-weight:600;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:all 0.15s}
-.action-btn:hover{border-color:var(--primary);color:var(--primary)}
-.action-btn:active{transform:scale(0.95)}
-.action-btn.active{background:var(--primary-light);color:var(--primary);border-color:var(--primary)}
-.action-btn svg{width:16px;height:16px}
+/* Actions */
+.action-row{display:flex;gap:6px;justify-content:center;width:100%;max-width:380px;padding:8px;border-radius:18px}
+.action-btn{flex:1;height:46px;border-radius:12px;border:1px solid var(--glass-border);background:var(--btn-bg);cursor:pointer;font-size:.62rem;font-weight:600;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .25s var(--spring),background .2s,color .2s;position:relative}
+.action-btn:hover{color:var(--primary);background:var(--btn-hover)}
+.action-btn:active{transform:scale(.92)}
+.action-btn.active{background:var(--cell-selected);color:var(--primary);border-color:var(--primary)}
+.action-btn.disabled{opacity:.35;pointer-events:none}
+.action-btn .badge{position:absolute;top:3px;right:5px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;font-size:.55rem;font-weight:700;display:flex;align-items:center;justify-content:center}
 
-/* Modal */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.25s}
+/* Modals */
+.modal-overlay{position:fixed;inset:0;background:var(--overlay);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
 .modal-overlay.show{opacity:1;pointer-events:auto}
-.modal{background:var(--bg-white);border-radius:16px;padding:24px;max-width:340px;width:90%;text-align:center;transform:scale(0.9);transition:transform 0.25s;box-shadow:0 20px 60px rgba(0,0,0,0.2)}
-.modal-overlay.show .modal{transform:scale(1)}
-.modal h2{font-size:1.4rem;font-weight:800;margin-bottom:8px}
-.modal p{color:var(--text-muted);font-size:0.85rem;line-height:1.5;margin-bottom:4px}
-.modal-btn{display:inline-block;margin-top:16px;padding:10px 28px;background:var(--primary);color:white;border:none;border-radius:var(--radius);font-size:0.9rem;font-weight:700;cursor:pointer;transition:background 0.15s}
-.modal-btn:hover{background:var(--primary-dark)}
+.modal{background:linear-gradient(135deg,var(--glass-sheen),transparent 45%),var(--glass-strong);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--glass-border);box-shadow:var(--glass-shadow),var(--glass-inner);border-radius:24px;padding:24px;max-width:340px;width:90%;text-align:center;transform:scale(.85) translateY(14px);transition:transform .35s var(--spring)}
+.modal-overlay.show .modal{transform:scale(1) translateY(0)}
+.modal h2{font-size:1.35rem;font-weight:800;margin-bottom:8px}
+.modal p{color:var(--text-muted);font-size:.85rem;line-height:1.5;margin-bottom:4px}
+.modal-btn{display:inline-block;margin-top:16px;padding:11px 30px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff;border:none;border-radius:14px;font-size:.9rem;font-weight:700;cursor:pointer;box-shadow:0 6px 18px var(--primary-glow);transition:transform .25s var(--spring)}
+.modal-btn:hover{transform:scale(1.04)}
+.modal-btn:active{transform:scale(.94)}
+.modal-btn.secondary{background:var(--btn-bg);color:var(--text-muted);box-shadow:none;border:1px solid var(--glass-border)}
 
-/* Win modal specifics */
+/* Win modal */
 .win-icon{font-size:3rem;margin-bottom:8px}
-.win-time{font-size:1.1rem;font-weight:700;color:var(--primary);margin:8px 0}
-.win-diff{display:inline-block;background:var(--primary-light);color:var(--primary);padding:3px 12px;border-radius:12px;font-size:0.75rem;font-weight:600;margin-bottom:8px}
+.win-time{font-size:1.6rem;font-weight:800;color:var(--primary);margin:6px 0;font-variant-numeric:tabular-nums}
+.win-diff{display:inline-block;background:var(--cell-selected);color:var(--primary);padding:3px 12px;border-radius:999px;font-size:.75rem;font-weight:700;margin-bottom:4px}
+.record-badge{display:none;margin:2px auto 6px;padding:4px 14px;border-radius:999px;font-size:.75rem;font-weight:800;color:#92400e;background:linear-gradient(135deg,#fde68a,#fbbf24);box-shadow:0 4px 14px rgba(251,191,36,.4);width:max-content}
+.record-badge.show{display:block;animation:pop .5s var(--spring)}
+.win-stats{display:flex;justify-content:center;gap:14px;font-size:.78rem;color:var(--text-muted);margin:6px 0}
+.streak-line{display:none;font-size:.85rem;font-weight:700;color:var(--primary);margin-top:4px}
+.streak-line.show{display:block}
+
+/* Stats */
+.stats-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.8rem}
+.stats-table th{color:var(--text-muted);font-weight:600;font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:4px 6px;text-align:center}
+.stats-table td{padding:7px 6px;text-align:center;border-top:1px solid var(--border);font-weight:600;font-variant-numeric:tabular-nums}
+.stats-table td.best{color:var(--primary);font-weight:800}
+.daily-stats{display:flex;justify-content:center;gap:16px;margin:10px 0;font-size:.8rem;font-weight:700}
 
 /* How to play */
 .help-content{text-align:left;max-height:60vh;overflow-y:auto;padding-right:8px}
-.help-content h3{font-size:0.95rem;font-weight:700;margin:12px 0 4px;color:var(--primary)}
-.help-content p,.help-content li{font-size:0.8rem;color:var(--text-muted);line-height:1.6}
+.help-content h3{font-size:.95rem;font-weight:700;margin:12px 0 4px;color:var(--primary)}
+.help-content p,.help-content li{font-size:.8rem;color:var(--text-muted);line-height:1.6}
 .help-content ul{padding-left:16px}
-.help-content kbd{background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:1px 5px;font-size:0.7rem;font-family:inherit}
+.help-content kbd{background:var(--btn-bg);border:1px solid var(--glass-border);border-radius:4px;padding:1px 5px;font-size:.7rem;font-family:inherit}
 
 /* PWA install banner */
-.install-banner{position:fixed;bottom:0;left:0;right:0;background:var(--bg-white);border-top:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;z-index:80;box-shadow:0 -2px 10px rgba(0,0,0,0.1);transform:translateY(100%);transition:transform 0.3s}
+.install-banner{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px;border-radius:20px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;z-index:80;transform:translateY(160%);transition:transform .35s var(--spring)}
 .install-banner.show{transform:translateY(0)}
-.install-banner-text{font-size:0.8rem;font-weight:600}
-.install-banner-text small{display:block;color:var(--text-muted);font-weight:400;font-size:0.7rem}
+.install-banner-text{font-size:.8rem;font-weight:600}
+.install-banner-text small{display:block;color:var(--text-muted);font-weight:400;font-size:.7rem}
 .install-banner-btns{display:flex;gap:8px}
-.install-banner-btns button{padding:6px 14px;border-radius:var(--radius);font-size:0.75rem;font-weight:600;cursor:pointer;border:none}
-.install-btn-yes{background:var(--primary);color:white}
-.install-btn-no{background:var(--bg);color:var(--text-muted);border:1px solid var(--border)!important}
+.install-banner-btns button{padding:6px 14px;border-radius:10px;font-size:.75rem;font-weight:600;cursor:pointer;border:none}
+.install-btn-yes{background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#fff}
+.install-btn-no{background:var(--btn-bg);color:var(--text-muted);border:1px solid var(--glass-border)!important}
 
 /* Confetti */
 .confetti-container{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}
@@ -125,24 +207,60 @@ body{display:flex;flex-direction:column;min-height:100vh}
 /* Scrollbar */
 ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
 
-/* Responsive sizing */
 @media(max-width:360px){
-  .diff-btn{font-size:0.6rem;padding:4px 2px}
-  .logo{font-size:1.1rem}
+  .diff-btn{font-size:.58rem;padding:5px 2px}
+  .logo{font-size:1.05rem}
+  .icon-btn{width:28px;height:28px;font-size:.85rem}
+}
+
+/* ===== 3D tilt effect (SHUJON card style): tilt + pointer light + prismatic border ===== */
+@property --angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+.tilt3d{--mx:50%;--my:0%;--rx:0deg;--ry:0deg;position:relative;isolation:isolate;
+  transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition:transform .15s ease-out,box-shadow .3s ease}
+/* specular light following the pointer */
+.tilt3d::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:radial-gradient(420px circle at var(--mx) var(--my),rgba(255,255,255,.22),transparent 55%)}
+/* rotating prismatic border */
+.tilt3d::after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.6px;pointer-events:none;z-index:7;
+  background:conic-gradient(from var(--angle),transparent 0deg,#2dd4bf 55deg,#8b5cf6 120deg,#f472b6 190deg,#fbbf24 255deg,transparent 330deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  animation:borderSpin 10s linear infinite;opacity:.8}
+.numpad.tilt3d::after,.action-row.tilt3d::after{opacity:.45;animation-duration:14s}
+@keyframes borderSpin{to{--angle:360deg}}
+.grid-wrapper.tilt3d{box-shadow:var(--glass-shadow),0 30px 70px -24px rgba(0,0,0,.45),var(--glass-inner);
+  animation:rise3d .9s cubic-bezier(.2,.9,.25,1) backwards}
+.grid-wrapper.tilt3d:hover{box-shadow:var(--glass-shadow),0 40px 90px -24px rgba(0,0,0,.55),var(--glass-inner)}
+.numpad.tilt3d{animation:rise3d .9s cubic-bezier(.2,.9,.25,1) .12s backwards}
+.action-row.tilt3d{animation:rise3d .9s cubic-bezier(.2,.9,.25,1) .22s backwards}
+@keyframes rise3d{from{opacity:0;transform:perspective(900px) translateY(26px) scale(.96);filter:blur(10px)}}
+.cell.selected{box-shadow:inset 0 0 0 2px var(--primary),0 0 18px var(--primary-glow)}
+@media(prefers-reduced-motion:reduce){
+  .tilt3d{transform:none!important;animation:none!important}
+  .tilt3d::after{animation:none}
 }
 </style>
 </head>
 <body>
 
+<!-- Animated background -->
+<div class="bg" aria-hidden="true">
+  <span class="blob blob-1"></span><span class="blob blob-2"></span>
+  <span class="blob blob-3"></span><span class="blob blob-4"></span>
+</div>
+
 <!-- Header -->
-<header class="header">
+<header class="header glass">
   <div class="header-top">
     <span class="logo">MiniSudoku</span>
     <div class="timer-box">
-      <button id="timerToggle" title="Pause/Resume timer">&#9208;</button>
+      <button id="timerToggle" title="Pause/Resume (P)">&#9208;</button>
       <span id="timerDisplay">00:00</span>
     </div>
     <div class="header-btns">
+      <button class="icon-btn" id="statsBtn" title="Statistics">&#127942;</button>
+      <button class="icon-btn" id="themeBtn" title="Theme: auto">&#127767;</button>
       <button class="icon-btn" id="newGameBtn" title="New Game">&#8635;</button>
       <button class="icon-btn" id="helpBtn" title="How to Play">?</button>
     </div>
@@ -151,16 +269,27 @@ body{display:flex;flex-direction:column;min-height:100vh}
     <button class="diff-btn" data-diff="easy">4x4 Easy</button>
     <button class="diff-btn active" data-diff="medium">5x5 Medium</button>
     <button class="diff-btn" data-diff="hard">6x6 Hard</button>
+    <button class="diff-btn" id="dailyBtn" title="Daily Challenge (D)">&#128197; Daily</button>
   </div>
 </header>
 
 <!-- Main -->
 <main class="main">
-  <div class="grid-wrapper">
+  <div class="grid-wrapper glass tilt3d" id="gridWrapper">
     <div class="grid" id="grid"></div>
+    <div class="pause-overlay" id="pauseOverlay">
+      <button class="pause-play" title="Resume">&#9654;</button>
+      <span class="pause-label">Paused — tap to resume</span>
+    </div>
   </div>
-  <div class="numpad" id="numpad"></div>
-  <div class="action-row" id="actionRow"></div>
+  <div class="status-row">
+    <span class="chip" title="Mistakes">&#10060; <b id="mistakeCount">0</b></span>
+    <span class="chip" title="Hints left">&#128161; <b id="hintsLeft">3</b></span>
+    <span class="chip" title="Best time">&#127942; <b id="bestTime">--:--</b></span>
+    <span class="chip daily-chip" id="dailyChip">&#128197; Daily</span>
+  </div>
+  <div class="numpad glass tilt3d" id="numpad"></div>
+  <div class="action-row glass tilt3d" id="actionRow"></div>
 </main>
 
 <!-- Win Modal -->
@@ -170,8 +299,25 @@ body{display:flex;flex-direction:column;min-height:100vh}
     <h2>Congratulations!</h2>
     <div class="win-diff" id="winDiff"></div>
     <div class="win-time" id="winTime"></div>
+    <div class="record-badge" id="recordBadge">&#127942; New Best Time!</div>
+    <div class="win-stats" id="winStats"></div>
+    <div class="streak-line" id="streakLine"></div>
     <p>You solved the puzzle!</p>
     <button class="modal-btn" id="winNewGame">New Game</button>
+  </div>
+</div>
+
+<!-- Stats Modal -->
+<div class="modal-overlay" id="statsModal">
+  <div class="modal">
+    <h2>&#127942; Statistics</h2>
+    <table class="stats-table">
+      <thead><tr><th>Mode</th><th>Played</th><th>Won</th><th>Best</th></tr></thead>
+      <tbody id="statsBody"></tbody>
+    </table>
+    <div class="daily-stats" id="dailyStats"></div>
+    <button class="modal-btn secondary" id="statsReset" style="margin-top:4px">Reset Stats</button>
+    <button class="modal-btn" id="statsClose">Close</button>
   </div>
 </div>
 
@@ -185,7 +331,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 </div>
 
 <!-- Install Banner -->
-<div class="install-banner" id="installBanner">
+<div class="install-banner glass" id="installBanner">
   <div class="install-banner-text">
     Install Mini Sudoku
     <small id="installHint">Add to home screen for quick access</small>
@@ -200,6 +346,26 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <div class="confetti-container" id="confettiContainer"></div>
 
 <script>
+// ========== RNG (seedable for Daily Challenge) ==========
+let rng = Math.random;
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function hashStr(s){
+  let h=2166136261;
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  return h>>>0;
+}
+function dateStr(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function todayStr(){ return dateStr(new Date()); }
+
 // ========== SUDOKU ENGINE ==========
 const JIGSAW_REGIONS = [
   [0,0,1,1,1],
@@ -216,6 +382,7 @@ const CONFIGS = {
 };
 
 const CELLS_TO_REMOVE = { easy:[7,9], medium:[12,14], hard:[20,22] };
+const HINT_LIMIT = 3;
 
 function createEmptyGrid(size) {
   return Array.from({length:size}, ()=> Array(size).fill(null));
@@ -228,7 +395,7 @@ function cloneGrid(grid) {
 function shuffle(arr) {
   const a = [...arr];
   for(let i=a.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
+    const j=Math.floor(rng()*(i+1));
     [a[i],a[j]]=[a[j],a[i]];
   }
   return a;
@@ -269,7 +436,6 @@ function generateCompleteGrid(config) {
   // BUG FIX #6: Retry if generation fails (shouldn't happen but safety net)
   for(let attempt=0; attempt<5; attempt++){
     if(fill(0)) return grid;
-    // Reset grid and try again
     for(let r=0;r<size;r++) for(let c=0;c<size;c++) grid[r][c]=null;
   }
   return grid;
@@ -304,7 +470,7 @@ function generatePuzzle(difficulty){
   const solution=generateCompleteGrid(config);
   const puzzle=cloneGrid(solution);
   const [minRemove,maxRemove]=CELLS_TO_REMOVE[difficulty];
-  const toRemove=minRemove+Math.floor(Math.random()*(maxRemove-minRemove+1));
+  const toRemove=minRemove+Math.floor(rng()*(maxRemove-minRemove+1));
   const positions=[];
   for(let r=0;r<size;r++) for(let c=0;c<size;c++) positions.push([r,c]);
   const shuffled=shuffle(positions);
@@ -387,6 +553,84 @@ function formatTime(seconds){
   return m.toString().padStart(2,'0')+':'+s.toString().padStart(2,'0');
 }
 
+// ========== SOUND & HAPTICS ==========
+let soundOn = localStorage.getItem('miniSudokuSound') !== '0';
+let audioCtx = null;
+function tone(freq,dur,type,vol,delay){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    const t=audioCtx.currentTime+(delay||0);
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }catch(e){}
+}
+function sfx(name){
+  if(name==='place') tone(620,0.08,'sine',0.12);
+  else if(name==='note') tone(440,0.05,'sine',0.08);
+  else if(name==='erase') tone(300,0.07,'sine',0.08);
+  else if(name==='error'){ tone(200,0.18,'square',0.06); tone(150,0.2,'square',0.05,0.08); }
+  else if(name==='hint') tone(880,0.12,'sine',0.1);
+  else if(name==='win'){ [523,659,784,1047].forEach((f,i)=>tone(f,0.25,'sine',0.12,i*0.12)); }
+}
+function buzz(pattern){
+  if(soundOn && navigator.vibrate){ try{ navigator.vibrate(pattern); }catch(e){} }
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  localStorage.setItem('miniSudokuSound', soundOn?'1':'0');
+  renderActions();
+  if(soundOn) sfx('place');
+}
+
+// ========== THEME (Liquid Glass light/dark) ==========
+const THEME_KEY='miniSudokuTheme';
+let themeMode = localStorage.getItem(THEME_KEY) || 'auto';
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const dark = themeMode==='dark' || (themeMode==='auto' && darkQuery.matches);
+  document.documentElement.setAttribute('data-theme', dark?'dark':'light');
+  const btn=document.getElementById('themeBtn');
+  if(btn){
+    btn.innerHTML = themeMode==='auto' ? '&#127767;' : themeMode==='dark' ? '&#127769;' : '&#9728;&#65039;';
+    btn.title = 'Theme: '+themeMode+' (tap to change)';
+  }
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.content = dark ? '#0b1020' : '#eef2f7';
+}
+function cycleTheme(){
+  themeMode = themeMode==='auto' ? 'light' : themeMode==='light' ? 'dark' : 'auto';
+  localStorage.setItem(THEME_KEY, themeMode);
+  applyTheme();
+}
+if(darkQuery.addEventListener) darkQuery.addEventListener('change',()=>{ if(themeMode==='auto') applyTheme(); });
+else if(darkQuery.addListener) darkQuery.addListener(()=>{ if(themeMode==='auto') applyTheme(); });
+
+// ========== STATS & BEST TIMES ==========
+const STATS_KEY='miniSudokuStats';
+function defaultStats(){
+  return {
+    easy:{played:0,won:0,best:null},
+    medium:{played:0,won:0,best:null},
+    hard:{played:0,won:0,best:null},
+    daily:{streak:0,lastCompleted:null,total:0}
+  };
+}
+function loadStats(){
+  try{
+    const s=JSON.parse(localStorage.getItem(STATS_KEY));
+    if(s && s.easy && s.medium && s.hard && s.daily) return Object.assign(defaultStats(),s);
+  }catch(e){}
+  return defaultStats();
+}
+let stats = loadStats();
+function saveStats(){ try{ localStorage.setItem(STATS_KEY, JSON.stringify(stats)); }catch(e){} }
+
 // ========== GAME STATE ==========
 let state = {
   difficulty: 'medium',
@@ -400,17 +644,36 @@ let state = {
   timerPaused: false,
   timerInterval: null,
   history: [],
-  completed: false
+  completed: false,
+  mistakes: 0,
+  hintsUsed: 0,
+  isDaily: false,
+  dailyDate: null
 };
 
 function createEmptyNotes(size){
   return Array.from({length:size},()=>Array.from({length:size},()=>new Set()));
 }
 
-function newGame(difficulty){
+function newGame(mode){
   if(state.timerInterval) clearInterval(state.timerInterval);
-  state.difficulty = difficulty || state.difficulty;
+  let difficulty = mode || state.difficulty;
+  state.isDaily = false;
+  state.dailyDate = null;
+  rng = Math.random;
+
+  if(mode === 'daily'){
+    state.isDaily = true;
+    state.dailyDate = todayStr();
+    const seed = hashStr('mini-sudoku-'+state.dailyDate);
+    difficulty = ['easy','medium','hard'][seed % 3];
+    rng = mulberry32(seed);   // same date => same puzzle for everyone
+  }
+
+  state.difficulty = difficulty;
   const {puzzle,solution} = generatePuzzle(state.difficulty);
+  rng = Math.random;
+
   state.puzzle = puzzle;
   state.solution = solution;
   state.board = cloneGrid(puzzle);
@@ -421,6 +684,12 @@ function newGame(difficulty){
   state.timerPaused = false;
   state.history = [];
   state.completed = false;
+  state.mistakes = 0;
+  state.hintsUsed = 0;
+
+  stats[state.difficulty].played++;
+  saveStats();
+
   startTimer();
   renderAll();
   saveState();
@@ -435,12 +704,19 @@ function startTimer(){
       if(state.timer % 10 === 0) saveState();
     }
   },1000);
-  document.getElementById('timerToggle').innerHTML = '&#9208;';
+  setPausedUI(state.timerPaused);
+}
+
+function setPausedUI(paused){
+  document.getElementById('gridWrapper').classList.toggle('paused', paused);
+  document.getElementById('timerToggle').innerHTML = paused ? '&#9654;' : '&#9208;';
 }
 
 function toggleTimer(){
+  if(state.completed) return;
   state.timerPaused = !state.timerPaused;
-  document.getElementById('timerToggle').innerHTML = state.timerPaused ? '&#9654;' : '&#9208;';
+  setPausedUI(state.timerPaused);
+  saveState();
 }
 
 // BUG FIX #8: Pause timer when tab is hidden
@@ -448,11 +724,11 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.hidden && !state.timerPaused && !state.completed){
     state._autoPaused = true;
     state.timerPaused = true;
-    document.getElementById('timerToggle').innerHTML = '&#9654;';
+    setPausedUI(true);
   } else if(!document.hidden && state._autoPaused && !state.completed){
     state._autoPaused = false;
     state.timerPaused = false;
-    document.getElementById('timerToggle').innerHTML = '&#9208;';
+    setPausedUI(false);
   }
 });
 
@@ -460,7 +736,7 @@ document.addEventListener('visibilitychange', ()=>{
 function getCellSize(){
   const size = CONFIGS[state.difficulty].size;
   const vw = Math.min(window.innerWidth, 480);
-  const maxGrid = vw - 32 - 12;
+  const maxGrid = vw - 32 - 16;
   const cellSize = Math.floor(maxGrid / size);
   return Math.min(cellSize, size===4?80:size===5?68:58);
 }
@@ -471,6 +747,7 @@ function renderAll(){
   renderNumpad();
   renderActions();
   updateDiffButtons();
+  updateStatus();
   document.getElementById('timerDisplay').textContent = formatTime(state.timer);
 }
 
@@ -518,7 +795,6 @@ function renderGrid(){
       const isSameNum = !isSelected && sameNumSet.has(r+','+c);
       const isConflict = allConflicts.has(r+','+c);
 
-      // Jigsaw region coloring
       if(config.regions){
         const rid = config.regions[r][c];
         cell.classList.add('region-'+rid);
@@ -531,7 +807,6 @@ function renderGrid(){
       else if(isSameNum) cell.classList.add('same-num');
       else if(isRelated) cell.classList.add('related');
 
-      // Thick borders
       if(config.regions){
         if(c<size-1 && config.regions[r][c]!==config.regions[r][c+1]) cell.classList.add('border-right-thick');
         if(r<size-1 && config.regions[r][c]!==config.regions[r+1][c]) cell.classList.add('border-bottom-thick');
@@ -542,7 +817,6 @@ function renderGrid(){
         if((r+1)%config.boxRows===0 && r<size-1) cell.classList.add('border-bottom-thick');
       }
 
-      // Content
       if(val !== null){
         cell.textContent = val;
       } else if(state.notes[r][c].size > 0){
@@ -579,7 +853,7 @@ function renderNumpad(){
     if(v!==null && counts[v]!==undefined) counts[v]++;
   }
 
-  const btnSize = Math.min(48, (Math.min(window.innerWidth,480)-32-6*(size-1))/size);
+  const btnSize = Math.floor(Math.min(48, (Math.min(window.innerWidth,480)-48-6*(size-1))/size));
 
   for(let n=1;n<=size;n++){
     const btn = document.createElement('button');
@@ -596,70 +870,88 @@ function renderNumpad(){
 function renderActions(){
   const actionRow = document.getElementById('actionRow');
   actionRow.innerHTML = '';
+  const hintsLeft = Math.max(0, HINT_LIMIT - state.hintsUsed);
 
   const actions = [
     {icon:'\u21A9',label:'Undo',action:undo},
     {icon:'\u270F',label:'Notes',action:toggleNotes,active:state.notesMode},
     {icon:'\u232B',label:'Erase',action:eraseCell},
-    {icon:'\uD83D\uDCA1',label:'Hint',action:giveHint}
+    {icon:'\uD83D\uDCA1',label:'Hint',action:giveHint,badge:hintsLeft,disabled:hintsLeft<=0},
+    {icon:soundOn?'\uD83D\uDD0A':'\uD83D\uDD07',label:'Sound',action:toggleSound}
   ];
 
   for(const a of actions){
     const btn = document.createElement('button');
     btn.className = 'action-btn';
     if(a.active) btn.classList.add('active');
+    if(a.disabled) btn.classList.add('disabled');
     btn.innerHTML = `<span style="font-size:1rem">${a.icon}</span>${a.label}`;
+    if(a.badge !== undefined){
+      const b = document.createElement('span');
+      b.className = 'badge';
+      b.textContent = a.badge;
+      btn.appendChild(b);
+    }
     btn.addEventListener('click', a.action);
     actionRow.appendChild(btn);
   }
 }
 
 function updateDiffButtons(){
-  document.querySelectorAll('.diff-btn').forEach(btn=>{
-    btn.classList.toggle('active', btn.dataset.diff===state.difficulty);
+  document.querySelectorAll('.diff-btn[data-diff]').forEach(btn=>{
+    btn.classList.toggle('active', !state.isDaily && btn.dataset.diff===state.difficulty);
   });
+  document.getElementById('dailyBtn').classList.toggle('active', state.isDaily);
+}
+
+function updateStatus(){
+  document.getElementById('mistakeCount').textContent = state.mistakes;
+  document.getElementById('hintsLeft').textContent = Math.max(0, HINT_LIMIT - state.hintsUsed);
+  const best = stats[state.difficulty].best;
+  document.getElementById('bestTime').textContent = best===null ? '--:--' : formatTime(best);
+  const chip = document.getElementById('dailyChip');
+  chip.classList.toggle('show', state.isDaily);
+  if(state.isDaily) chip.textContent = '\uD83D\uDCC5 '+state.dailyDate;
 }
 
 // ========== GAME ACTIONS ==========
 function selectCell(r,c){
-  if(state.completed) return;
+  if(state.completed || state.timerPaused) return;
   state.selectedCell = [r,c];
   renderGrid();
 }
 
 // BUG FIX #3 & #4: Proper history tracking with related notes cleanup
 function placeNumber(num){
-  if(!state.selectedCell || state.completed) return;
+  if(!state.selectedCell || state.completed || state.timerPaused) return;
   const [r,c] = state.selectedCell;
   if(state.puzzle[r][c]!==null) return; // given cell
 
   const config = CONFIGS[state.difficulty];
 
   if(state.notesMode){
-    // BUG FIX #3: Single history entry for notes mode (was pushing TWO entries before)
+    // BUG FIX #3: Single history entry for notes mode
     const prevValue = state.board[r][c];
     const prevNotes = new Set(state.notes[r][c]);
 
-    // If cell has a value, clear it first
     if(state.board[r][c] !== null){
       state.board[r][c] = null;
     }
 
-    // Toggle the note
     const newNotes = new Set(state.notes[r][c]);
     if(newNotes.has(num)) newNotes.delete(num);
     else newNotes.add(num);
     state.notes[r][c] = newNotes;
 
-    // Single history entry that captures the full state change
     state.history.push({
       row:r, col:c,
       prevValue: prevValue,
       newValue: null,
       prevNotes: prevNotes,
       newNotes: new Set(newNotes),
-      relatedNotesChanges: [] // no related notes change in notes mode
+      relatedNotesChanges: []
     });
+    sfx('note'); buzz(5);
   } else {
     const prevValue = state.board[r][c];
     const prevNotes = new Set(state.notes[r][c]);
@@ -675,7 +967,7 @@ function placeNumber(num){
     }
 
     state.board[r][c] = num;
-    state.notes[r][c] = new Set(); // clear notes when placing number
+    state.notes[r][c] = new Set();
 
     state.history.push({
       row:r, col:c,
@@ -690,17 +982,32 @@ function placeNumber(num){
   renderGrid();
   renderNumpad();
 
-  // Check win
+  if(!state.notesMode){
+    const cellEl = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+    if(cellEl) cellEl.classList.add('pop');
+    if(num !== state.solution[r][c]){
+      state.mistakes++;
+      if(cellEl){
+        cellEl.classList.add('error-flash');
+        setTimeout(()=>cellEl.classList.remove('error-flash'), 650);
+      }
+      sfx('error'); buzz([60,40,60]);
+      updateStatus();
+    } else {
+      sfx('place'); buzz(8);
+    }
+  }
+
   if(isBoardComplete(state.board, state.solution)){
     state.completed = true;
     clearInterval(state.timerInterval);
-    setTimeout(showWin, 300);
+    setTimeout(showWin, 350);
   }
   saveState();
 }
 
 function eraseCell(){
-  if(!state.selectedCell || state.completed) return;
+  if(!state.selectedCell || state.completed || state.timerPaused) return;
   const [r,c] = state.selectedCell;
   if(state.puzzle[r][c]!==null) return;
   const prevValue = state.board[r][c];
@@ -716,6 +1023,7 @@ function eraseCell(){
     newNotes: new Set(),
     relatedNotesChanges: []
   });
+  sfx('erase'); buzz(5);
   renderGrid();
   renderNumpad();
   saveState();
@@ -726,14 +1034,13 @@ function toggleNotes(){
   renderActions();
 }
 
-// BUG FIX #4: Undo now restores related notes that were auto-removed
+// BUG FIX #4: Undo restores related notes that were auto-removed
 function undo(){
-  if(state.history.length===0 || state.completed) return;
+  if(state.history.length===0 || state.completed || state.timerPaused) return;
   const entry = state.history.pop();
   state.board[entry.row][entry.col] = entry.prevValue;
   state.notes[entry.row][entry.col] = new Set(entry.prevNotes);
 
-  // Restore related notes that were auto-removed when placing a number
   if(entry.relatedNotesChanges){
     for(const change of entry.relatedNotesChanges){
       state.notes[change.row][change.col].add(change.removedNote);
@@ -746,14 +1053,15 @@ function undo(){
 }
 
 function giveHint(){
-  if(state.completed) return;
+  if(state.completed || state.timerPaused) return;
+  if(state.hintsUsed >= HINT_LIMIT){ sfx('error'); return; }
   const hint = getHint(state.board, state.solution);
   if(!hint) return;
+  state.hintsUsed++;
   const {row,col,value} = hint;
   const prevValue = state.board[row][col];
   const prevNotes = new Set(state.notes[row][col]);
 
-  // BUG FIX #4: Track related notes changes for hints too
   const config = CONFIGS[state.difficulty];
   const relatedNotesChanges = [];
   const related = getRelatedCells(row,col,config);
@@ -778,28 +1086,66 @@ function giveHint(){
   state.selectedCell = [row,col];
   renderGrid();
   renderNumpad();
+  renderActions();
+  updateStatus();
+  sfx('hint'); buzz(15);
 
-  // Flash animation
   setTimeout(()=>{
     const cell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
     if(cell) cell.classList.add('hint-flash');
   },50);
 
-  // Check win
   if(isBoardComplete(state.board, state.solution)){
     state.completed = true;
     clearInterval(state.timerInterval);
-    setTimeout(showWin, 300);
+    setTimeout(showWin, 350);
   }
   saveState();
 }
 
 // ========== WIN ==========
 function showWin(){
-  document.getElementById('winDiff').textContent = state.difficulty.charAt(0).toUpperCase()+state.difficulty.slice(1)+' ('+CONFIGS[state.difficulty].size+'x'+CONFIGS[state.difficulty].size+')';
+  const d = state.difficulty;
+  stats[d].won++;
+  let newRecord = false;
+  if(stats[d].best===null || state.timer < stats[d].best){
+    stats[d].best = state.timer;
+    newRecord = true;
+  }
+
+  let dailyStreak = null;
+  if(state.isDaily){
+    const today = state.dailyDate;
+    if(stats.daily.lastCompleted !== today){
+      const y = new Date(); y.setDate(y.getDate()-1);
+      stats.daily.streak = (stats.daily.lastCompleted === dateStr(y)) ? stats.daily.streak+1 : 1;
+      stats.daily.lastCompleted = today;
+      stats.daily.total++;
+    }
+    dailyStreak = stats.daily.streak;
+  }
+  saveStats();
+
+  const size = CONFIGS[d].size;
+  const diffLabel = d.charAt(0).toUpperCase()+d.slice(1)+' ('+size+'x'+size+')';
+  document.getElementById('winDiff').textContent = (state.isDaily?'\uD83D\uDCC5 Daily \u00B7 ':'')+diffLabel;
   document.getElementById('winTime').textContent = formatTime(state.timer);
+  document.getElementById('recordBadge').classList.toggle('show', newRecord);
+  document.getElementById('winStats').innerHTML =
+    `<span>\u274C ${state.mistakes} mistake${state.mistakes===1?'':'s'}</span>`+
+    `<span>\uD83D\uDCA1 ${state.hintsUsed} hint${state.hintsUsed===1?'':'s'}</span>`;
+  const streakEl = document.getElementById('streakLine');
+  if(dailyStreak !== null){
+    streakEl.textContent = `\uD83D\uDD25 Daily streak: ${dailyStreak} day${dailyStreak===1?'':'s'}`;
+    streakEl.classList.add('show');
+  } else {
+    streakEl.classList.remove('show');
+  }
+
   document.getElementById('winModal').classList.add('show');
   launchConfetti();
+  sfx('win'); buzz([30,50,30,50,80]);
+  updateStatus();
   localStorage.removeItem('miniSudokuState');
 }
 
@@ -820,6 +1166,18 @@ function launchConfetti(){
     container.appendChild(piece);
   }
   setTimeout(()=>container.innerHTML='', 5000);
+}
+
+// ========== STATS MODAL ==========
+function showStats(){
+  const labels = {easy:'4x4 Easy', medium:'5x5 Medium', hard:'6x6 Hard'};
+  document.getElementById('statsBody').innerHTML = ['easy','medium','hard'].map(d=>{
+    const s = stats[d];
+    return `<tr><td>${labels[d]}</td><td>${s.played}</td><td>${s.won}</td><td class="best">${s.best===null?'--:--':formatTime(s.best)}</td></tr>`;
+  }).join('');
+  document.getElementById('dailyStats').innerHTML =
+    `<span>\uD83D\uDD25 Streak: ${stats.daily.streak}</span><span>\uD83D\uDCC5 Daily solved: ${stats.daily.total}</span>`;
+  document.getElementById('statsModal').classList.add('show');
 }
 
 // ========== HELP ==========
@@ -855,8 +1213,17 @@ function showHelp(){
       <li>Click a cell to select it, then click a number to place it</li>
       <li>Use <strong>Notes</strong> mode to add pencil marks</li>
       <li><strong>Erase</strong> removes a number or notes from a cell</li>
-      <li><strong>Hint</strong> reveals a random empty cell</li>
+      <li><strong>Hint</strong> reveals a cell — you get <strong>${HINT_LIMIT} hints</strong> per game</li>
       <li><strong>Undo</strong> reverses your last action</li>
+      <li>Wrong numbers count as <strong>mistakes</strong> (shown under the grid)</li>
+      <li><strong>Pause</strong> hides the board and stops the timer</li>
+      <li><strong>Sound</strong> toggles sound effects & vibration</li>
+    </ul>
+    <h3>Daily Challenge</h3>
+    <ul>
+      <li>One special puzzle every day — the same for everyone</li>
+      <li>Solve it on consecutive days to build a \uD83D\uDD25 streak</li>
+      <li>Best times & stats are saved on this device (\uD83C\uDFC6 button)</li>
     </ul>
     <h3>Keyboard Shortcuts</h3>
     <ul>
@@ -866,6 +1233,9 @@ function showHelp(){
       <li><kbd>N</kbd> - Toggle notes</li>
       <li><kbd>Ctrl+Z</kbd> - Undo</li>
       <li><kbd>H</kbd> - Hint</li>
+      <li><kbd>P</kbd> - Pause/Resume</li>
+      <li><kbd>M</kbd> - Mute/Unmute</li>
+      <li><kbd>D</kbd> - Daily Challenge</li>
     </ul>`;
   document.getElementById('helpModal').classList.add('show');
 }
@@ -883,6 +1253,10 @@ function saveState(){
       notesMode: state.notesMode,
       timer: state.timer,
       timerPaused: state.timerPaused,
+      mistakes: state.mistakes,
+      hintsUsed: state.hintsUsed,
+      isDaily: state.isDaily,
+      dailyDate: state.dailyDate,
       history: state.history.map(h=>({
         row: h.row,
         col: h.col,
@@ -916,6 +1290,10 @@ function loadState(){
     state.notesMode = save.notesMode;
     state.timer = save.timer;
     state.timerPaused = save.timerPaused;
+    state.mistakes = save.mistakes || 0;
+    state.hintsUsed = save.hintsUsed || 0;
+    state.isDaily = !!save.isDaily;
+    state.dailyDate = save.dailyDate || null;
     state.history = save.history.map(h=>({
       row: h.row,
       col: h.col,
@@ -936,20 +1314,26 @@ function loadState(){
 
 // ========== KEYBOARD ==========
 document.addEventListener('keydown', e=>{
-  if(state.completed) return;
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const size = CONFIGS[state.difficulty].size;
   const key = e.key;
 
-  // Don't handle keyboard when typing in an input
-  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if(key==='Escape'){
+    document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show'));
+    return;
+  }
+  if(key==='p'||key==='P'){ toggleTimer(); return; }
+  if(key==='m'||key==='M'){ toggleSound(); return; }
 
-  // Number keys
+  if(state.completed || state.timerPaused) return;
+
+  if(key==='d'||key==='D'){ newGame('daily'); return; }
+
   if(key>='1' && key<=String(size)){
     placeNumber(parseInt(key));
     return;
   }
 
-  // Arrow keys
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){
     e.preventDefault();
     if(!state.selectedCell){
@@ -971,47 +1355,50 @@ document.addEventListener('keydown', e=>{
     eraseCell();
     return;
   }
-  if(key==='n'||key==='N'){
-    toggleNotes();
-    return;
-  }
-  if(key==='z'&&(e.ctrlKey||e.metaKey)){
-    e.preventDefault();
-    undo();
-    return;
-  }
-  if(key==='h'||key==='H'){
-    giveHint();
-    return;
-  }
+  if(key==='n'||key==='N'){ toggleNotes(); return; }
+  if(key==='z'&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); undo(); return; }
+  if(key==='h'||key==='H'){ giveHint(); return; }
 });
 
 // ========== EVENT LISTENERS ==========
-document.querySelectorAll('.diff-btn').forEach(btn=>{
+document.querySelectorAll('.diff-btn[data-diff]').forEach(btn=>{
   btn.addEventListener('click',()=> newGame(btn.dataset.diff));
 });
 
+document.getElementById('dailyBtn').addEventListener('click',()=> newGame('daily'));
 document.getElementById('newGameBtn').addEventListener('click',()=> newGame());
 document.getElementById('timerToggle').addEventListener('click', toggleTimer);
+document.getElementById('pauseOverlay').addEventListener('click', toggleTimer);
+document.getElementById('themeBtn').addEventListener('click', cycleTheme);
+document.getElementById('statsBtn').addEventListener('click', showStats);
 document.getElementById('helpBtn').addEventListener('click', showHelp);
 document.getElementById('helpClose').addEventListener('click',()=> document.getElementById('helpModal').classList.remove('show'));
+document.getElementById('statsClose').addEventListener('click',()=> document.getElementById('statsModal').classList.remove('show'));
+document.getElementById('statsReset').addEventListener('click',()=>{
+  if(confirm('Reset all statistics and best times?')){
+    stats = defaultStats();
+    saveStats();
+    showStats();
+    updateStatus();
+  }
+});
 document.getElementById('winNewGame').addEventListener('click',()=>{
   document.getElementById('winModal').classList.remove('show');
   newGame();
 });
 
 // Close modals on overlay click
-['winModal','helpModal'].forEach(id=>{
+['winModal','helpModal','statsModal'].forEach(id=>{
   document.getElementById(id).addEventListener('click', e=>{
     if(e.target.classList.contains('modal-overlay')) e.target.classList.remove('show');
   });
 });
 
 // Resize
-window.addEventListener('resize',()=>{ if(state.puzzle) renderGrid(); });
+window.addEventListener('resize',()=>{ if(state.puzzle){ renderGrid(); renderNumpad(); } });
 
 // ========== PWA ==========
-// BUG FIX #1 & #2: Use proper file-based manifest and service worker instead of blob URLs
+// BUG FIX #1 & #2: File-based manifest and service worker
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').then(reg=>{
     console.log('SW registered:', reg.scope);
@@ -1052,13 +1439,13 @@ document.getElementById('installAccept').addEventListener('click',()=>{
   document.getElementById('installBanner').classList.remove('show');
 });
 
-// Show iOS hint if applicable
 if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream && !window.navigator.standalone){
   setTimeout(()=> showInstallBanner(), 3000);
 }
 
 // ========== INIT ==========
 (function init(){
+  applyTheme();
   if(!loadState()){
     newGame('medium');
   } else {
@@ -1068,6 +1455,56 @@ if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream && !window.
     } else {
       startTimer();
       renderAll();
+    }
+  }
+})();
+</script>
+
+<script>
+/* ===== 3D tilt: mouse follows pointer, phones follow the gyroscope ===== */
+(function(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var els=[].slice.call(document.querySelectorAll('.tilt3d'));
+  var MAX={gridWrapper:10,numpad:6,actionRow:6};
+  function clamp(v){return Math.max(0,Math.min(1,v))}
+  function apply(el,px,py){
+    var m=MAX[el.id]||6;
+    el.style.setProperty('--mx',(px*100)+'%');
+    el.style.setProperty('--my',(py*100)+'%');
+    el.style.setProperty('--ry',((px-.5)*m)+'deg');
+    el.style.setProperty('--rx',((.5-py)*m)+'deg');
+  }
+  function reset(el){
+    el.style.setProperty('--rx','0deg');el.style.setProperty('--ry','0deg');
+    el.style.setProperty('--mx','50%');el.style.setProperty('--my','0%');
+  }
+  // Mouse / pen: tilt each panel toward the pointer
+  window.addEventListener('pointermove',function(e){
+    if(e.pointerType==='touch') return; // touch uses the gyroscope so the board doesn't move under a finger
+    els.forEach(function(el){
+      var r=el.getBoundingClientRect();
+      apply(el,clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height));
+    });
+  });
+  document.addEventListener('mouseleave',function(){els.forEach(reset)});
+  // Phone tilt
+  function onOrient(e){
+    if(e.gamma==null) return;
+    var px=.5+Math.max(-30,Math.min(30,e.gamma))/60;
+    var py=.5+Math.max(-30,Math.min(30,(e.beta||0)-45))/60;
+    els.forEach(function(el){apply(el,px,py)});
+  }
+  if(window.DeviceOrientationEvent){
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      // iOS: ask once, on the first tap
+      window.addEventListener('pointerdown',function ask(){
+        window.removeEventListener('pointerdown',ask);
+        DeviceOrientationEvent.requestPermission().then(function(s){
+          if(s==='granted') window.addEventListener('deviceorientation',onOrient);
+        }).catch(function(){});
+      });
+    }else{
+      window.addEventListener('deviceorientation',onOrient);
     }
   }
 })();
