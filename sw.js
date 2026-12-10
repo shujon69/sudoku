@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mini-sudoku-v2';
+const CACHE_NAME = 'mini-sudoku-v5';
 
 // Files to cache for offline use
 const ASSETS_TO_CACHE = [
@@ -7,6 +7,8 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon.png'
 ];
